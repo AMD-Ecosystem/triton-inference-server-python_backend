@@ -500,6 +500,12 @@ PbMemory::GetGPUStartAddress()
     HIPHandler& hip_api = HIPHandler::getInstance();
     hipDeviceptr_t start_address = 0;
     if (data_ptr_) {
+      // hipPointerGetAttribute needs the pointer's own device to be current.
+      // The tensor was opened from an IPC handle on memory_type_id, and with
+      // more than one visible GPU this thread's current device can be another
+      // one, which fails with "out of memory" (and terminates the stub when the
+      // caller is a destructor).
+      ScopedSetDevice scoped_set_device(memory_shm_ptr_->memory_type_id);
       hip_api.PointerGetAttribute(
           &start_address, HIP_POINTER_ATTRIBUTE_RANGE_START_ADDR,
           reinterpret_cast<hipDeviceptr_t>(data_ptr_));
